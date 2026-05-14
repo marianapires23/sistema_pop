@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Http\Controllers;
 
 use App\Models\Pop;
@@ -7,62 +8,53 @@ use Illuminate\Http\Request;
 
 class PopController extends Controller
 {
-    // Listagem e Consulta
-    public function index(Request $request) {
-        $query = Pop::query();
+    /**
+     * Tela de Consulta (Index)
+     */
+    public function index(Request $request) 
+{
+    $query = Pop::with('sector');
 
-        // Filtro de busca por nome se houver
-        if ($request->has('search')) {
-            $query->where('Nome_POP', 'like', '%' . $request->search . '%');
-        }
-
-        $pops = $query->get();
-        return view('pops.index', compact('pops'));
-
-        // Busca todos os POPs carregando os dados do setor relacionado
-    $pops = Pop::with('sector')->get(); 
-    return view('pops.index', compact('pops'));
-}
+    // Só filtra se o usuário realmente preencheu o campo
+    if ($request->filled('codigo')) {
+        $query->where('codigo', 'like', '%' . trim($request->codigo) . '%');
+    }
     
+    if ($request->filled('cd_setor')) {
+        $query->where('cd_setor', $request->cd_setor);
+    }
 
-    // Tela de Cadastro
-    public function create() {
+    $pops = $query->get(); // Pega os resultados
+    $setores = Sector::all(); // Pega os setores para o select
+
+    return view('pops.index', compact('pops', 'setores'));
+}
+    public function create()
+    {
         $setores = Sector::all();
-        return view('pops.create', compact('setores'));
+        $pop = new Pop(); 
+        return view('pops.create', compact('setores', 'pop'));
     }
 
-    // Salvar no Banco
-    public function store(Request $request) {
-        Pop::create($request->all());
-        return redirect()->route('pops.index')->with('success', 'POP cadastrado!');
+    public function edit($id)
+    {
+        $pop = Pop::findOrFail($id); 
+        $setores = Sector::all(); 
+        return view('pops.create', compact('pop', 'setores'));
     }
-    // 1. Abre a tela de edição
-    public function edit($id) {
-    // O findOrFail dá 404 se não achar o cd_pop no banco
-    $pop = Pop::findOrFail($id); 
-    $setores = \App\Models\Sector::all(); 
-
-    return view('pops.edit', compact('pop', 'setores'));
-}
-
-// 2. Salva as alterações
-public function update(Request $request, $id) {
+    public function update(Request $request, $id)
+{
     $pop = Pop::findOrFail($id);
-    
-    // Atualiza todos os campos que vêm do formulário
-    $pop->update($request->all());
-    
+
+    // Validação e atualização dos campos conforme seu banco
+    $pop->update([
+        'codigo' => $request->codigo,
+        'descricao' => $request->descricao,
+        'cd_setor' => $request->cd_setor,
+        'status' => $request->status,
+        'Proxima_Revisao' => $request->Proxima_Revisao,
+    ]);
+
     return redirect()->route('pops.index')->with('success', 'POP atualizado com sucesso!');
 }
-
-
-    // Modo Obsoleto (Em vez de deletar de verdade)
-    public function makeObsolete($id) {
-        $pop = Pop::findOrFail($id);
-        $pop->update([
-            'status' => 'Obsoleto',
-            'Obsoleto_em' => now()
-        ]);
-        return redirect()->route('pops.index')->with('warning', 'POP marcado como obsoleto!');
-    }
 }
